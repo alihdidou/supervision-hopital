@@ -1,0 +1,10 @@
+cibles:
+  - nom: srv-supervision-01
+    adresse: 192.168.1.7
+    type: serveur
+    responsable: equipe-infra
+
+  - nom: srv-test-02
+    adresse: 192.168.1.250
+    type: serveur
+    responsable: equipe-infra
