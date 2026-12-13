@@ -13,8 +13,10 @@ from pathlib import Path
 import yaml
 
 CHAMPS_OBLIGATOIRES = ("nom", "adresse", "type", "responsable")
-TYPES_ACCEPTES = ("serveur",)
+TYPES_ACCEPTES = ("serveur", "service-http", "service-tcp", "reseau")
 PORT_NODE_EXPORTER = 9100
+BLACKBOX = "blackbox-exporter:9115"
+SNMP = "snmp-exporter:9116"
 INTERVALLE_COLLECTE = "15s"  # NFR1
 ENTETE = "# Fichier généré par scripts/generer_config.py : ne pas modifier à la main.\n"
 
@@ -48,22 +50,32 @@ def valider(cibles):
             raise ErreurInventaire(f"cible « {nom} » : nom en double")
         noms_vus.add(nom)
 
-        if cible["type"] not in TYPES_ACCEPTES:
+        type_cible = cible["type"]
+        if type_cible not in TYPES_ACCEPTES:
             raise ErreurInventaire(
-                f"cible « {nom} » : type « {cible['type']} » inconnu "
+                f"cible « {nom} » : type « {type_cible} » inconnu "
                 f"(acceptés : {', '.join(TYPES_ACCEPTES)})"
             )
 
-        if cible["type"] == "serveur" and ":" in str(cible["adresse"]):
+        adresse = str(cible["adresse"])
+        if type_cible == "serveur" and ":" in adresse:
             raise ErreurInventaire(
                 f"cible « {nom} » : adresse sans port attendue ({PORT_NODE_EXPORTER} est ajouté)"
             )
+        if type_cible == "reseau" and ":" in adresse:
+            raise ErreurInventaire(f"cible « {nom} » : adresse IP attendue, sans port")
+        if type_cible == "service-http" and not adresse.startswith(("http://", "https://")):
+            raise ErreurInventaire(f"cible « {nom} » : URL commençant par http:// ou https:// attendue")
+        if type_cible == "service-tcp":
+            hote, _, port = adresse.rpartition(":")
+            if not hote or not port.isdigit():
+                raise ErreurInventaire(f"cible « {nom} » : format hôte:port attendu")
 
 
-def groupe_serveur(cible):
-    """Un serveur = un groupe, pour porter ses propres étiquettes."""
+def groupe(cible, adresse):
+    """Une cible = un groupe, pour porter ses propres étiquettes."""
     return {
-        "targets": [f"{cible['adresse']}:{PORT_NODE_EXPORTER}"],
+        "targets": [adresse],
         "labels": {
             "nom": str(cible["nom"]),
             "responsable": str(cible["responsable"]),
@@ -71,22 +83,46 @@ def groupe_serveur(cible):
     }
 
 
-def construire_config(cibles):
-    """Construit le dictionnaire de configuration Prometheus."""
-    serveurs = [c for c in cibles if c["type"] == "serveur"]
+def job_sonde(nom_job, chemin, module, cibles, exporteur):
+    """Job interrogé à travers un exporteur (Blackbox ou SNMP)."""
     return {
-        "global": {"scrape_interval": INTERVALLE_COLLECTE},
-        "scrape_configs": [
-            {
-                "job_name": "prometheus",
-                "static_configs": [{"targets": ["localhost:9090"]}],
-            },
-            {
-                "job_name": "serveurs",
-                "static_configs": [groupe_serveur(c) for c in serveurs],
-            },
+        "job_name": nom_job,
+        "metrics_path": chemin,
+        "params": {"module": [module]},
+        "static_configs": [groupe(c, str(c["adresse"])) for c in cibles],
+        "relabel_configs": [
+            # 1. L'adresse de l'inventaire devient le paramètre ?target= de la requête.
+            {"source_labels": ["__address__"], "target_label": "__param_target"},
+            # 2. L'étiquette instance garde l'adresse réelle, pas celle de l'exporteur.
+            {"source_labels": ["__param_target"], "target_label": "instance"},
+            # 3. Prometheus envoie la requête à l'exporteur.
+            {"target_label": "__address__", "replacement": exporteur},
         ],
     }
+
+
+def construire_config(cibles):
+    """Construit le dictionnaire de configuration Prometheus."""
+    def du_type(type_cible):
+        return [c for c in cibles if c["type"] == type_cible]
+
+    jobs = [{"job_name": "prometheus", "static_configs": [{"targets": ["localhost:9090"]}]}]
+
+    if du_type("serveur"):
+        jobs.append({
+            "job_name": "serveurs",
+            "static_configs": [
+                groupe(c, f"{c['adresse']}:{PORT_NODE_EXPORTER}") for c in du_type("serveur")
+            ],
+        })
+    if du_type("service-http"):
+        jobs.append(job_sonde("services-http", "/probe", "http_2xx", du_type("service-http"), BLACKBOX))
+    if du_type("service-tcp"):
+        jobs.append(job_sonde("services-tcp", "/probe", "tcp_connect", du_type("service-tcp"), BLACKBOX))
+    if du_type("reseau"):
+        jobs.append(job_sonde("reseau", "/snmp", "if_mib", du_type("reseau"), SNMP))
+
+    return {"global": {"scrape_interval": INTERVALLE_COLLECTE}, "scrape_configs": jobs}
 
 
 def ecrire(config, chemin):
