@@ -3,8 +3,13 @@ services:
     image: prom/prometheus:v2.53.0
     container_name: prometheus
     restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
     volumes:
       - ./prometheus:/etc/prometheus:ro
+      - prometheus-donnees:/prometheus
     ports:
       - '9090:9090'
 
@@ -49,3 +54,4 @@ services:
 volumes:
   grafana-donnees:
   alertmanager-donnees:
+  prometheus-donnees:
