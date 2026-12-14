@@ -33,5 +33,19 @@ services:
     ports:
       - '3000:3000'
 
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alertmanager
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-donnees:/alertmanager
+    ports:
+      - '9093:9093'
+
 volumes:
   grafana-donnees:
+  alertmanager-donnees:

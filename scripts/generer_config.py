@@ -122,7 +122,17 @@ def construire_config(cibles):
     if du_type("reseau"):
         jobs.append(job_sonde("reseau", "/snmp", "if_mib", du_type("reseau"), SNMP))
 
-    return {"global": {"scrape_interval": INTERVALLE_COLLECTE}, "scrape_configs": jobs}
+    return {
+        "global": {
+            "scrape_interval": INTERVALLE_COLLECTE,
+            "evaluation_interval": INTERVALLE_COLLECTE,
+        },
+        "rule_files": ["/etc/prometheus/rules/*.yml"],
+        "alerting": {
+            "alertmanagers": [{"static_configs": [{"targets": ["alertmanager:9093"]}]}],
+        },
+        "scrape_configs": jobs,
+    }
 
 
 def ecrire(config, chemin):

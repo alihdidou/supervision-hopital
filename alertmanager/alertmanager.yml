@@ -1,0 +1,29 @@
+route:
+  receiver: equipe-infra
+  group_by: ['alertname', 'instance']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: astreinte
+      repeat_interval: 1h
+
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ['instance']
+
+receivers:
+  - name: equipe-infra
+    webhook_configs:
+      - url: http://172.18.0.1:5001/equipe-infra
+        send_resolved: true
+
+  - name: astreinte
+    webhook_configs:
+      - url: http://172.18.0.1:5001/astreinte
+        send_resolved: true

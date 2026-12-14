@@ -1,6 +1,6 @@
 cibles:
   - nom: srv-supervision-01
-    adresse: 192.168.1.7
+    adresse: 172.18.0.1
     type: serveur
     responsable: equipe-infra
 
@@ -10,16 +10,16 @@ cibles:
     responsable: equipe-infra
 
   - nom: portail-web-test
-    adresse: http://192.168.1.7:8080
+    adresse: http://172.18.0.1:8080
     type: service-http
     responsable: equipe-applicative
 
   - nom: ssh-supervision
-    adresse: 192.168.1.7:22
+    adresse: 172.18.0.1:22
     type: service-tcp
     responsable: equipe-infra
 
   - nom: switch-simule-01
-    adresse: 192.168.1.7
+    adresse: 172.18.0.1
     type: reseau
     responsable: equipe-reseau

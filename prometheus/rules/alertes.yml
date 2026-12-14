@@ -1,0 +1,69 @@
+groups:
+  - name: serveurs
+    rules:
+      - alert: CpuEleve
+        expr: "100 - (avg by (instance, nom, responsable) (rate(node_cpu_seconds_total{mode='idle'}[5m])) * 100) > 85"
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU élevé sur {{ $labels.nom }}"
+          description: "Utilisation CPU de {{ $value | humanize }} % pendant 5 minutes."
+
+      - alert: MemoireElevee
+        expr: "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90"
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Mémoire saturée sur {{ $labels.nom }}"
+          description: "Mémoire utilisée à {{ $value | humanize }} % pendant 5 minutes."
+
+      - alert: DisqueQuasiPlein
+        expr: "(1 - node_filesystem_avail_bytes{fstype!~'tmpfs|overlay|squashfs'} / node_filesystem_size_bytes{fstype!~'tmpfs|overlay|squashfs'}) * 100 > 85"
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disque presque plein sur {{ $labels.nom }}"
+          description: "Système de fichiers {{ $labels.mountpoint }} occupé à {{ $value | humanize }} %."
+
+      - alert: ServeurInjoignable
+        expr: "up{job='serveurs'} == 0"
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Serveur injoignable : {{ $labels.nom }}"
+          description: "Node Exporter ne répond plus depuis 2 minutes."
+
+  - name: services
+    rules:
+      - alert: ServiceIndisponible
+        expr: "probe_success{job=~'services-.*'} == 0"
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service indisponible : {{ $labels.nom }}"
+          description: "La sonde échoue depuis 2 minutes."
+
+      - alert: ServiceLent
+        expr: "probe_duration_seconds{job='services-http'} > 2"
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service lent : {{ $labels.nom }}"
+          description: "Temps de réponse supérieur à 2 secondes pendant 5 minutes."
+
+  - name: reseau
+    rules:
+      - alert: EquipementReseauInjoignable
+        expr: "up{job='reseau'} == 0"
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Équipement réseau injoignable : {{ $labels.nom }}"
+          description: "L'équipement ne répond plus en SNMP depuis 3 minutes."
