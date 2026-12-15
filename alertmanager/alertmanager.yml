@@ -1,3 +1,10 @@
+global:
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'gamerplo939@gmail.com'
+  smtp_auth_username: 'gamerplo939@gmail.com'
+  smtp_auth_password_file: /etc/alertmanager/secrets/smtp_password
+  smtp_require_tls: true
+
 route:
   receiver: equipe-infra
   group_by: ['alertname', 'instance']
@@ -19,11 +26,17 @@ inhibit_rules:
 
 receivers:
   - name: equipe-infra
+    email_configs:
+      - to: 'gamerplo939@gmail.com'
+        send_resolved: true
     webhook_configs:
       - url: http://172.18.0.1:5001/equipe-infra
         send_resolved: true
 
   - name: astreinte
+    email_configs:
+      - to: 'gamerplo939@gmail.com'
+        send_resolved: true
     webhook_configs:
       - url: http://172.18.0.1:5001/astreinte
         send_resolved: true
